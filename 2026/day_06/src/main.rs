@@ -25,55 +25,26 @@ fn get_map(lines: &Vec<String>) -> HashMap<usize, HashSet<usize>> {
     map
 }
 
-fn find_light(
-    map: &HashMap<usize, HashSet<usize>>,
-    grid: &[Vec<usize>],
-    y: usize,
-    x: usize,
-    size: usize,
-) -> usize {
-    let placed: HashSet<usize> = grid.iter().flatten().copied().collect();
-    println!("grid {grid:?} y {y:?} x {x:?} placed {placed:?} map {map:?}");
-    *map[&grid[y][x]]
-        .iter()
-        .find(|i| map[i].len() == size && !placed.contains(i))
-        .unwrap()
-}
-
 fn part_1(map: &HashMap<usize, HashSet<usize>>) -> usize {
-    let side: usize = map.keys().max().unwrap().isqrt();
-    let mut grid = vec![vec![0usize; side]; side];
-    let corner: usize = map
-        .iter()
-        .filter(|(_, v)| v.len() == 2)
-        .map(|(k, _)| *k)
-        .next()
-        .unwrap();
-    grid[0][0] = corner;
-    let mid = (side - 1) / 2;
-    for layer in 0..mid {
-        let last = side - layer - 1;
-        for y in layer..=last {
-            for x in 0..=last {
-                if x == 0 || x == last || y == 0 || y == last && grid[y][x] == 0 {
-                    let (prev_y, prev_x, size) = if y == 0 {
-                        (y, x - 1, { if x == 0 || x == last { 2 } else { 3 } })
-                    } else if y == last {
-                        (y - 1, x, { if x == 0 || x == last { 2 } else { 3 } })
-                    } else {
-                        if x == 0 || x == last {
-                            (y - 1, x, 3)
-                        } else {
-                            (y, x - 1, 4)
-                        }
-                    };
-                    println!("y {y:?} x {x:?}");
-                    grid[y][x] = find_light(map, &grid, prev_y, prev_x, size);
-                }
+    let mut new_map = map.clone();
+    while new_map.len() > 1 {
+        let to_remove: HashMap<usize, HashSet<usize>> = new_map
+            .iter()
+            .filter_map(|(k, v)| (v.len() < 4).then_some((*k, v.clone())))
+            .collect();
+        for (k, v) in to_remove.iter() {
+            for light in v {
+                let lights = new_map.get_mut(light).unwrap();
+                lights.remove(k);
             }
         }
+        for k in to_remove.keys() {
+            new_map.remove(k);
+        }
+        let length = new_map.len();
+        println!("len new map {length:?}");
     }
-    grid[mid][mid]
+    *new_map.keys().next().unwrap()
 }
 
 fn main() {
@@ -114,7 +85,7 @@ mod tests {
     }
 
     #[test]
-    fn test_part_1() {
+    fn test_part_1_small() {
         let map: HashMap<usize, HashSet<usize>> = HashMap::from([
             (1, HashSet::from([4, 6, 3])),
             (2, HashSet::from([5, 9])),
